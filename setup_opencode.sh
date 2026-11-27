@@ -19,9 +19,6 @@ fi
 mkdir -p "$CONFIG_HOME/opencode"
 cp -R "$SRC_DIR/opencode/." "$CONFIG_HOME/opencode/"
 
-mkdir -p ~/.config/nvim
-touch ~/.config/nvim/.opencode-enabled
-
 if ! grep -q "opencode --completions" "$ZSHRC" 2>/dev/null; then
     cat >> "$ZSHRC" <<'EOF'
 
