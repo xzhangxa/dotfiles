@@ -15,6 +15,21 @@ else
     curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
 fi
 
+case "$(uname -m)" in
+    x86_64) OPENCODE_DESKTOP_ARCH=x86_64 ;;
+    aarch64 | arm64) OPENCODE_DESKTOP_ARCH=arm64 ;;
+    *)
+        echo "Unsupported architecture for OpenCode Desktop: $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+OPENCODE_DESKTOP_WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$OPENCODE_DESKTOP_WORK_DIR"' EXIT
+OPENCODE_DESKTOP_APPIMAGE="$OPENCODE_DESKTOP_WORK_DIR/opencode-desktop-linux-$OPENCODE_DESKTOP_ARCH.AppImage"
+curl -fsSL "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-$OPENCODE_DESKTOP_ARCH.AppImage" \
+    -o "$OPENCODE_DESKTOP_APPIMAGE"
+"$SRC_DIR"/integrate_appimage.sh "$OPENCODE_DESKTOP_APPIMAGE"
+
 # Refresh managed settings without removing credentials or other local files.
 mkdir -p "$CONFIG_HOME/opencode"
 cp -R "$SRC_DIR/opencode/." "$CONFIG_HOME/opencode/"
