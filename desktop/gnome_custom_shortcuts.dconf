@@ -1,4 +1,9 @@
 [custom0]
 binding='<Super>c'
-command='ghostty'
+command='@HOME@/.local/bin/ghostty'
+name='ghostty'
+
+[custom1]
+binding='<Shift><Super>F23'
+command='@HOME@/.local/bin/ghostty'
 name='ghostty'

@@ -69,6 +69,8 @@ if ! (cd "$work_dir" && "$target" --appimage-extract) >/dev/null; then
 fi
 root="$work_dir/squashfs-root"
 [[ -d $root ]] || die "extraction did not produce squashfs-root"
+# Some AppImage runtimes extract squashfs-root as a symlink to AppDir.
+root=$(readlink -f -- "$root")
 
 # Find the top-level desktop file. Fall back to usr/share/applications for
 # AppImages that do not follow the usual top-level layout.
@@ -207,11 +209,13 @@ if [[ $icon_key == /* && -f "$root$icon_key" ]]; then
 fi
 
 if [[ -z $icon_source && -n $icon_base ]]; then
+    # Prefer image filenames: an extensionless executable may have the same
+    # name as the Icon= value. Symlinked images are resolved below.
     for candidate in \
-        "$root/$icon_base" \
         "$root/$icon_stem.png" \
         "$root/$icon_stem.svg" \
-        "$root/$icon_stem.xpm"; do
+        "$root/$icon_stem.xpm" \
+        "$root/$icon_base"; do
         if [[ -f $candidate ]]; then
             icon_source=$candidate
             break

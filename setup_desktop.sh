@@ -16,6 +16,8 @@ sudo --preserve-env=http_proxy,https_proxy apt-get install -y wl-clipboard
 
 sudo --preserve-env=http_proxy,https_proxy apt-get install -y fcitx5-pinyin
 rsync -a "$SRC_DIR"/desktop/fcitx5/ ~/.config/fcitx5/
+mkdir -p ~/.config/autostart
+cp /usr/share/applications/org.fcitx.Fcitx5.desktop ~/.config/autostart/
 
 wget https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Terminus.zip
 wget https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.zip
@@ -31,18 +33,29 @@ if [ -f /etc/os-release ]; then
     OS_ID=$(awk -F= '/^ID=/{gsub(/"/, "", $2); print tolower($2)}' /etc/os-release)
 fi
 
-if [ "$OS_ID" = "ubuntu" ]; then
-    sudo snap install --classic ghostty
-else
-    curl -sS https://debian.griffo.io/EA0F721D231FDD3A0A17B9AC7808B4DD62C41256.asc | sudo gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/debian.griffo.io.gpg
-    echo "deb https://debian.griffo.io/apt $(lsb_release -sc 2>/dev/null) main" | sudo tee /etc/apt/sources.list.d/debian.griffo.io.list
-    sudo --preserve-env=http_proxy,https_proxy apt-get update
-    sudo --preserve-env=http_proxy,https_proxy apt-get install ghostty
-fi
+case "$(uname -m)" in
+    x86_64) GHOSTTY_ARCH=x86_64 ;;
+    aarch64 | arm64) GHOSTTY_ARCH=aarch64 ;;
+    *)
+        echo "Unsupported architecture for Ghostty AppImage: $(uname -m)" >&2
+        exit 1
+        ;;
+esac
+GHOSTTY_APPIMAGE_URL=$(
+    curl -fsSL https://api.github.com/repos/pkgforge-dev/ghostty-appimage/releases/latest |
+        jq -er --arg arch "$GHOSTTY_ARCH" \
+            'first(.assets[] | select(.name | endswith("-" + $arch + ".AppImage")) | .browser_download_url)'
+)
+# Keep the command name expected by the GNOME shortcuts and extension settings.
+wget -O ghostty "$GHOSTTY_APPIMAGE_URL"
+"$SRC_DIR"/integrate_appimage.sh ghostty
 mkdir -p ~/.config/ghostty
 cp "$SRC_DIR"/desktop/config.ghostty ~/.config/ghostty/
 
-dconf load /org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ < "$SRC_DIR"/desktop/gnome_custom_shortcuts.dconf
+sed "s|@HOME@|$HOME|g" "$SRC_DIR"/desktop/gnome_custom_shortcuts.dconf |
+    dconf load /org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/
+gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \
+    "['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/']"
 
 if [ "$OS_ID" = "ubuntu" ]; then
     gsettings set org.gnome.desktop.wm.keybindings switch-applications "['<Super>Tab', '<Alt>Tab']"
