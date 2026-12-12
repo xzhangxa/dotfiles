@@ -2,37 +2,16 @@
 
 set -euo pipefail
 
-SRC_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-WORK_DIR=""
+# shellcheck source=lib_common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_common.sh"
+require_non_root
 
-log() {
-    printf '\n==> %s\n' "$*"
-}
+WORK_DIR=""
 
 cleanup() {
     if [[ -n ${WORK_DIR:-} ]]; then
         rm -rf -- "$WORK_DIR"
     fi
-}
-
-apt_install() {
-    sudo --preserve-env=http_proxy,https_proxy apt-get install -y "$@"
-}
-
-# The temporary suffix prevents an interrupted download from being mistaken
-# for a complete file. All destinations are inside the temporary workspace.
-download_file() {
-    local url=$1
-    local destination=$2
-    local partial="${destination}.part"
-
-    mkdir -p "$(dirname "$destination")"
-    rm -f -- "$partial"
-    if ! wget -q -O "$partial" "$url"; then
-        rm -f -- "$partial"
-        return 1
-    fi
-    mv -- "$partial" "$destination"
 }
 
 setup_keyd() {

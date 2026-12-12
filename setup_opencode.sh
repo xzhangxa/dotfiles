@@ -2,7 +2,10 @@
 
 set -euo pipefail
 
-SRC_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib_common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_common.sh"
+require_non_root
+
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 
@@ -26,8 +29,9 @@ esac
 OPENCODE_DESKTOP_WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$OPENCODE_DESKTOP_WORK_DIR"' EXIT
 OPENCODE_DESKTOP_APPIMAGE="$OPENCODE_DESKTOP_WORK_DIR/opencode-desktop-linux-$OPENCODE_DESKTOP_ARCH.AppImage"
-curl -fsSL "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-$OPENCODE_DESKTOP_ARCH.AppImage" \
-    -o "$OPENCODE_DESKTOP_APPIMAGE"
+download_file \
+    "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-$OPENCODE_DESKTOP_ARCH.AppImage" \
+    "$OPENCODE_DESKTOP_APPIMAGE"
 "$SRC_DIR"/integrate_appimage.sh "$OPENCODE_DESKTOP_APPIMAGE"
 
 # Refresh managed settings without removing credentials or other local files.

@@ -1,15 +1,49 @@
 #!/bin/bash
 
-# Shared setup steps used by both setup_debian.sh and setup_mac.sh.
+# Shared helpers and setup steps used by the setup_*.sh entrypoints.
 # This is a library: it is meant to be *sourced*, not executed directly
 # (hence the lib_ prefix rather than the setup_ prefix of the entrypoints).
-# It resolves
-# SRC_DIR to this repo and defines functions the OS-specific scripts call in
-# order, interleaving their own package-manager and tool-install steps.
+# It resolves SRC_DIR to this repo so callers can use its functions regardless
+# of their current working directory.
 
 # Resolve the repo dir regardless of the caller's cwd. When sourced,
 # BASH_SOURCE[0] points at this file, which lives at the repo root.
 SRC_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+require_non_root() {
+    if ((EUID == 0)); then
+        echo "Error: run this script as a regular user, not with sudo." >&2
+        exit 1
+    fi
+}
+
+log() {
+    printf '\n==> %s\n' "$*"
+}
+
+apt_update() {
+    sudo --preserve-env=http_proxy,https_proxy apt-get update
+}
+
+apt_install() {
+    sudo --preserve-env=http_proxy,https_proxy apt-get install -y "$@"
+}
+
+# The temporary suffix prevents an interrupted download from being mistaken
+# for a complete file.
+download_file() {
+    local url=$1
+    local destination=$2
+    local partial="${destination}.part"
+
+    mkdir -p "$(dirname "$destination")"
+    rm -f -- "$partial"
+    if ! wget -q -O "$partial" "$url"; then
+        rm -f -- "$partial"
+        return 1
+    fi
+    mv -- "$partial" "$destination"
+}
 
 common_preamble() {
     mkdir -p ~/.local/bin
@@ -27,7 +61,7 @@ copy_config_files() {
 
 setup_gdb() {
     echo "=== Setup GDB ==="
-    wget https://raw.githubusercontent.com/cyrus-and/gdb-dashboard/master/.gdbinit -O ~/.gdbinit
+    download_file https://raw.githubusercontent.com/cyrus-and/gdb-dashboard/master/.gdbinit ~/.gdbinit
     mkdir -p ~/.gdbinit.d
     cp "$SRC_DIR"/gdb_dashboard ~/.gdbinit.d/dashboard
 }
@@ -50,9 +84,15 @@ setup_zsh() {
     mkdir -p ~/.zsh-plugins/omz
     curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b ~/.local/bin
     git clone --depth=1 https://github.com/zsh-users/zsh-syntax-highlighting.git ~/.zsh-plugins/zsh-syntax-highlighting
-    wget -P ~/.zsh-plugins/omz/ https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/extract/extract.plugin.zsh
-    wget -P ~/.zsh-plugins/omz/ https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/command-not-found/command-not-found.plugin.zsh
-    wget -P ~/.zsh-plugins/omz/ https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/colored-man-pages/colored-man-pages.plugin.zsh
+    download_file \
+        https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/extract/extract.plugin.zsh \
+        ~/.zsh-plugins/omz/extract.plugin.zsh
+    download_file \
+        https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/command-not-found/command-not-found.plugin.zsh \
+        ~/.zsh-plugins/omz/command-not-found.plugin.zsh
+    download_file \
+        https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/colored-man-pages/colored-man-pages.plugin.zsh \
+        ~/.zsh-plugins/omz/colored-man-pages.plugin.zsh
     cp "$SRC_DIR"/zshrc ~/.zshrc
     cp "$SRC_DIR"/starship.toml ~/.config/starship.toml
 }

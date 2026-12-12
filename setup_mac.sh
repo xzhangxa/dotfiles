@@ -4,6 +4,7 @@ set -euo pipefail
 
 # shellcheck source=lib_common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_common.sh"
+require_non_root
 
 ensure_xcode_command_line_tools() {
     if xcode-select -p >/dev/null 2>&1; then
@@ -23,11 +24,6 @@ EOF
 }
 
 ensure_homebrew() {
-    if [ "${EUID:-$(id -u)}" -eq 0 ]; then
-        echo "Do not run this script with sudo/root; Homebrew does not support it." >&2
-        exit 1
-    fi
-
     local brew_bin=""
     if command -v brew >/dev/null 2>&1; then
         brew_bin="$(command -v brew)"
