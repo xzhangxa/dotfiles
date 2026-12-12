@@ -69,7 +69,7 @@ if command -v gnome-shell &>/dev/null; then
 fi
 
 array=(
-    dash-to-panel@jderose9.github.com
+    simple-taskbar@sultech
     kimpanel@kde.org
     tilingshell@ferrarodomenico.com
     appindicatorsupport@rgcjonas.gmail.com
