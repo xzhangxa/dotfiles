@@ -35,8 +35,8 @@ ensure_homebrew() {
 
     if [ -z "$brew_bin" ]; then
         echo "=== Homebrew not found; installing ==="
-        # NONINTERACTIVE=1 suppresses the installer's own prompts. On a fresh
-        # Mac the installer may still ask for sudo to create /opt/homebrew.
+        # Run the installer interactively so it can prompt for the sudo
+        # password when creating the Homebrew prefix on a fresh Mac.
         local installer
         installer="$(mktemp /tmp/homebrew-install.XXXXXX)"
         if ! curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$installer"; then
@@ -44,7 +44,7 @@ ensure_homebrew() {
             echo "Failed to download the Homebrew installer." >&2
             exit 1
         fi
-        if ! NONINTERACTIVE=1 /bin/bash "$installer"; then
+        if ! /bin/bash "$installer"; then
             rm -f "$installer"
             echo "Homebrew installation failed." >&2
             exit 1
@@ -92,7 +92,7 @@ brew update
 brew install -y \
         curl wget rsync unzip coreutils \
         git tmux zsh htop btop clang-format cloc bear \
-        gdb cmake meson pkg-config ranger
+        cmake meson pkg-config ranger
 
 brew upgrade
 
@@ -108,8 +108,6 @@ cp "$SRC_DIR"/desktop/config.ghostty ~/.config/ghostty/
 cp "$SRC_DIR"/desktop/karabiner.json ~/.config/karabiner/
 
 copy_config_files
-
-setup_gdb
 
 setup_fzf
 
