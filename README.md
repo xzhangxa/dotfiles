@@ -13,4 +13,4 @@ Personal shell config files for Debian/Ubuntu and macOS. See setup scripts for d
 
 ## Utilities
 
-- `integrate_appimage.sh App.AppImage` — install an AppImage into `~/.local/bin` and add its desktop entry and icon
+- `integrate_appimage.sh [-u] App.AppImage` — install an AppImage and add its desktop entry and icon to `~/.local`, or uninstall it.

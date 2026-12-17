@@ -1,9 +1,9 @@
 #!/bin/bash
 #
 # Install an AppImage into ~/.local/bin and add its desktop entry and icon
-# to the user's application menu.
+# to the user's application menu, or remove that desktop integration.
 #
-# Usage: ./integrate_appimage.sh /path/to/Application.AppImage
+# Usage: ./integrate_appimage.sh [--uninstall] /path/to/Application.AppImage
 
 set -euo pipefail
 
@@ -21,15 +21,44 @@ warn() {
     printf 'warning: %s\n' "$*" >&2
 }
 
+refresh_desktop_integration() {
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f "$ICONS_DIR" >/dev/null 2>&1 || true
+    fi
+}
+
+remove_file() {
+    local file=$1
+
+    if [[ -f $file || -L $file ]]; then
+        rm -f -- "$file"
+        printf 'Removed: %s\n' "$file"
+    fi
+}
+
 usage() {
     cat <<EOF
-Usage: $(basename "$0") /path/to/Application.AppImage
+Usage: $(basename "$0") [--uninstall] /path/to/Application.AppImage
 
-Copies the AppImage to $BIN_DIR (if it is not already there), then installs
-its .desktop file and icon under $LOCAL_DIR/share and refreshes the desktop
-database.
+By default, copies the AppImage to $BIN_DIR (if it is not already there), then
+installs its .desktop file and icon under $LOCAL_DIR/share.
+
+Options:
+  -u, --uninstall  Remove the installed AppImage, desktop entry, and matching
+                   icons from $LOCAL_DIR, then refresh the desktop databases.
+                   Application settings and user data are not removed.
+  -h, --help       Show this help text.
 EOF
 }
+
+action=install
+if [[ ${1:-} == "-u" || ${1:-} == "--uninstall" ]]; then
+    action=uninstall
+    shift
+fi
 
 if [[ $# -eq 1 && ( $1 == "-h" || $1 == "--help" ) ]]; then
     usage
@@ -42,24 +71,34 @@ if [[ $# -ne 1 ]]; then
 fi
 
 source_arg=$1
-[[ -f $source_arg ]] || die "not a file: $source_arg"
-[[ -r $source_arg ]] || die "cannot read: $source_arg"
-source_file=$(readlink -f -- "$source_arg") || die "cannot resolve: $source_arg"
-
-app_name=$(basename -- "$source_file")
+app_name=$(basename -- "$source_arg")
 target="$BIN_DIR/$app_name"
+
+if [[ $action == install ]]; then
+    [[ -f $source_arg ]] || die "not a file: $source_arg"
+    [[ -r $source_arg ]] || die "cannot read: $source_arg"
+    source_file=$(readlink -f -- "$source_arg") || die "cannot resolve: $source_arg"
+    app_name=$(basename -- "$source_file")
+    target="$BIN_DIR/$app_name"
+else
+    [[ -f $target ]] || die "installed AppImage not found: $target"
+    [[ -r $target ]] || die "cannot read: $target"
+fi
+
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/appimage-install.XXXXXX")
 trap 'rm -rf -- "$work_dir"' EXIT
 
 mkdir -p "$BIN_DIR" "$APPS_DIR" "$ICONS_DIR"
 
-# Install the AppImage first; extraction then always runs from the final path.
-if [[ $source_file -ef $target ]]; then
-    chmod u+x -- "$target"
-else
-    install -m 0755 -- "$source_file" "$target"
+if [[ $action == install ]]; then
+    # Install the AppImage first; extraction then always runs from the final path.
+    if [[ $source_file -ef $target ]]; then
+        chmod u+x -- "$target"
+    else
+        install -m 0755 -- "$source_file" "$target"
+    fi
+    printf 'AppImage: %s\n' "$target"
 fi
-printf 'AppImage: %s\n' "$target"
 
 # --appimage-extract is handled by the AppImage runtime itself and does not
 # need FUSE. Extract everything because the desktop file and icons can live in
@@ -186,8 +225,9 @@ strip_first_exec_arg() {
     printf '%s' "${value:i}"
 }
 
-# Locate the icon referenced by Icon=. Try the top-level icon first, then
-# .DirIcon, then the icon directories inside the image.
+# Locate the icon referenced by Icon=. Prefer SVG over raster formats unless
+# the desktop file explicitly names a PNG. Within each format, try the top-level
+# icon first, then .DirIcon, then the icon directories inside the image.
 has_icon_key=0
 if desktop_value Icon >/dev/null; then
     has_icon_key=1
@@ -203,42 +243,105 @@ case ${icon_stem,,} in
 esac
 [[ -n $icon_stem ]] || icon_stem=$desktop_stem
 
-icon_source=
-if [[ $icon_key == /* && -f "$root$icon_key" ]]; then
-    icon_source="$root$icon_key"
+icon_formats=(svg png xpm)
+if [[ ${icon_base,,} == *.png ]]; then
+    icon_formats=(png svg xpm)
 fi
 
-if [[ -z $icon_source && -n $icon_base ]]; then
+# Print an image's format, including for extensionless files such as .DirIcon.
+icon_format() {
+    local source=$1
+
+    case ${source,,} in
+        *.png) printf 'png\n'; return ;;
+        *.svg) printf 'svg\n'; return ;;
+        *.xpm) printf 'xpm\n'; return ;;
+    esac
+
+    case $(file -Lb --mime-type -- "$source" 2>/dev/null || true) in
+        image/png) printf 'png\n' ;;
+        image/svg+xml) printf 'svg\n' ;;
+        image/x-xpixmap | image/x-xpm) printf 'xpm\n' ;;
+    esac
+}
+
+# Set icon_source to the best icon with the requested format, if one exists.
+find_icon_by_format() {
+    local format=$1 dir_icon
+
+    icon_source=
     # Prefer image filenames: an extensionless executable may have the same
     # name as the Icon= value. Symlinked images are resolved below.
-    for candidate in \
-        "$root/$icon_stem.png" \
-        "$root/$icon_stem.svg" \
-        "$root/$icon_stem.xpm" \
-        "$root/$icon_base"; do
-        if [[ -f $candidate ]]; then
-            icon_source=$candidate
-            break
+    if [[ -n $icon_base && -f "$root/$icon_stem.$format" ]]; then
+        icon_source="$root/$icon_stem.$format"
+        return
+    fi
+
+    if [[ -f "$root/.DirIcon" ]]; then
+        dir_icon=$(readlink -f -- "$root/.DirIcon" || true)
+        if [[ -n $dir_icon && $(icon_format "$dir_icon") == "$format" ]]; then
+            icon_source=$dir_icon
+            return
         fi
+    fi
+
+    # Prefer the highest-resolution file when several hicolor sizes exist.
+    icon_source=$(find -L "$root/usr/share/icons" -type f \
+        -name "$icon_stem.$format" \
+        -print 2>/dev/null | sort -V | tail -n 1 || true)
+}
+
+icon_source=
+if [[ $icon_key == /* && -f "$root$icon_key" ]]; then
+    # An absolute Icon= path selects that exact file, regardless of format.
+    icon_source="$root$icon_key"
+else
+    for format in "${icon_formats[@]}"; do
+        find_icon_by_format "$format"
+        [[ -n $icon_source ]] && break
     done
 fi
 
-if [[ -z $icon_source && -f "$root/.DirIcon" ]]; then
-    icon_source="$root/.DirIcon"
+# Preserve support for an explicitly named file whose extension uses different
+# capitalization or whose format can only be detected from its contents.
+if [[ -z $icon_source && -n $icon_base ]]; then
+    if [[ -f "$root/$icon_base" ]]; then
+        icon_source="$root/$icon_base"
+    else
+        icon_source=$(find -L "$root/usr/share/icons" -type f \
+            -name "$icon_base" \
+            -print 2>/dev/null | sort -V | tail -n 1 || true)
+    fi
 fi
 
 if [[ -z $icon_source ]]; then
-    # Prefer the highest-resolution file when several hicolor sizes exist.
-    icon_source=$(find -L "$root/usr/share/icons" -type f \
-        \( -name "$icon_stem.png" -o -name "$icon_stem.svg" -o -name "$icon_stem.xpm" \
-           -o -name "$icon_base" \) \
-        -print 2>/dev/null | sort -V | tail -n 1 || true)
+    for format in "${icon_formats[@]}"; do
+        icon_source=$(find "$root" -maxdepth 1 -type f \
+            -iname "*.$format" -print -quit 2>/dev/null || true)
+        [[ -n $icon_source ]] && break
+    done
 fi
 
-if [[ -z $icon_source ]]; then
-    icon_source=$(find "$root" -maxdepth 1 -type f \
-        \( -iname '*.png' -o -iname '*.svg' -o -iname '*.xpm' \) \
-        -print -quit 2>/dev/null || true)
+if [[ $action == uninstall ]]; then
+    remove_file "$desktop_dest"
+
+    # Remove every installed size/format variant, including stale icons left by
+    # earlier installations. Only search the user-local hicolor directory.
+    if [[ -n $icon_source && -n $(icon_format "$icon_source") ]]; then
+        while IFS= read -r -d '' file; do
+            icon_filename=${file##*/}
+            if [[ $icon_filename == "$icon_stem.png" || \
+                  $icon_filename == "$icon_stem.svg" || \
+                  $icon_filename == "$icon_stem.xpm" ]]; then
+                remove_file "$file"
+            fi
+        done < <(find "$ICONS_DIR" \( -type f -o -type l \) -print0 2>/dev/null)
+    fi
+
+    remove_file "$target"
+    refresh_desktop_integration
+    printf 'Desktop integration removed. Application settings and user data were kept.\n'
+    exit 0
 fi
 
 desktop_icon=
@@ -247,24 +350,19 @@ if [[ -n $icon_source ]]; then
     # can be determined from the actual file.
     icon_source=$(readlink -f -- "$icon_source") || icon_source=
 
-    icon_ext=
-    case ${icon_source,,} in
-        *.png) icon_ext=png ;;
-        *.svg) icon_ext=svg ;;
-        *.xpm) icon_ext=xpm ;;
-    esac
-
-    if [[ -z $icon_ext && -n $icon_source ]]; then
-        case $(file -Lb --mime-type -- "$icon_source" 2>/dev/null || true) in
-            image/png) icon_ext=png ;;
-            image/svg+xml) icon_ext=svg ;;
-            image/x-xpixmap | image/x-xpm) icon_ext=xpm ;;
-        esac
-    fi
+    icon_ext=$(icon_format "$icon_source")
 
     if [[ -n $icon_ext ]]; then
-        if [[ $icon_source =~ /hicolor/([0-9]+x[0-9]+)/ ]]; then
-            icon_size=${BASH_REMATCH[1]}
+        if [[ $icon_source =~ /hicolor/([0-9]+)x([0-9]+)/ ]]; then
+            # The standard hicolor index only declares raster sizes through
+            # 512x512. Larger images are fine, but putting them in an
+            # undeclared size directory (for example 1024x1024) can make them
+            # invisible to GNOME's icon lookup. The image itself will be scaled.
+            if ((BASH_REMATCH[1] > 512 || BASH_REMATCH[2] > 512)); then
+                icon_size=512x512
+            else
+                icon_size="${BASH_REMATCH[1]}x${BASH_REMATCH[2]}"
+            fi
         elif [[ $icon_ext == svg ]]; then
             icon_size=scalable
         elif [[ $icon_ext == xpm ]]; then
@@ -329,12 +427,7 @@ install -m 0644 -- "$rewritten" "$desktop_dest"
 printf 'Desktop entry: %s\n' "$desktop_dest"
 
 # Refresh the desktop and icon caches when the helpers are available.
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
-fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -q -t -f "$ICONS_DIR" >/dev/null 2>&1 || true
-fi
+refresh_desktop_integration
 
 if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
     warn "$BIN_DIR is not in PATH"
