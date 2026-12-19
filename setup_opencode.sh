@@ -34,9 +34,15 @@ download_file \
     "$OPENCODE_DESKTOP_APPIMAGE"
 "$SRC_DIR"/integrate_appimage.sh "$OPENCODE_DESKTOP_APPIMAGE"
 
-# Refresh managed settings without removing credentials or other local files.
-mkdir -p "$CONFIG_HOME/opencode"
-cp -R "$SRC_DIR/opencode/." "$CONFIG_HOME/opencode/"
+# Back up the existing shared config before replacing it with the saved version.
+OPENCODE_CONFIG_DIR="$CONFIG_HOME/opencode"
+OPENCODE_CONFIG="$OPENCODE_CONFIG_DIR/opencode.jsonc"
+mkdir -p "$OPENCODE_CONFIG_DIR"
+if [[ -f "$OPENCODE_CONFIG" ]]; then
+    cp "$OPENCODE_CONFIG" "$OPENCODE_CONFIG.bak"
+    echo "Backed up existing OpenCode config to $OPENCODE_CONFIG.bak"
+fi
+cp -R "$SRC_DIR/opencode/." "$OPENCODE_CONFIG_DIR/"
 
 if ! grep -q "opencode --completions" "$ZSHRC" 2>/dev/null; then
     cat >> "$ZSHRC" <<'EOF'
