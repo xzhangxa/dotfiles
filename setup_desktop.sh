@@ -170,6 +170,20 @@ installed_extension_version() {
         }' || true
 }
 
+setup_local_gnome_extensions() {
+    local extension=fullscreen-workspace@local
+    local extension_dir="$HOME/.local/share/gnome-shell/extensions/$extension"
+
+    printf '\nConfiguring local extension: %s\n' "$extension"
+    mkdir -p "$extension_dir"
+    rsync -a --delete \
+        "$SRC_DIR"/desktop/gnome-shell-extensions/"$extension"/ \
+        "$extension_dir"/
+
+    gnome-extensions enable "$extension" 2>/dev/null ||
+        echo "Note: Enable $extension after logging out and back in on Wayland"
+}
+
 setup_gnome_extensions() {
     log "Install GNOME Shell extensions"
     local gnome_version=""
@@ -186,6 +200,8 @@ setup_gnome_extensions() {
     if command -v gnome-shell &>/dev/null; then
         gnome_version=$(gnome-shell --version 2>/dev/null | sed 's/[^0-9]*\([0-9]*\).*/\1/' || true)
     fi
+
+    setup_local_gnome_extensions
 
     mkdir -p "$WORK_DIR/extensions"
     for extension in "${extensions[@]}"; do

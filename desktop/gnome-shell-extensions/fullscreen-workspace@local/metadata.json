@@ -1,0 +1,9 @@
+{
+  "name": "Fullscreen Workspace (Local)",
+  "description": "Isolates fullscreen windows, redirects new windows away from fullscreen workspaces, and temporarily reveals the top panel at the screen edge. Maximizing is ignored.",
+  "uuid": "fullscreen-workspace@local",
+  "shell-version": [
+    "51"
+  ],
+  "version": 4
+}
