@@ -111,12 +111,12 @@ root="$work_dir/squashfs-root"
 # Some AppImage runtimes extract squashfs-root as a symlink to AppDir.
 root=$(readlink -f -- "$root")
 
-# Find the top-level desktop file. Fall back to usr/share/applications for
-# AppImages that do not follow the usual top-level layout.
+# The top-level desktop file can be a symlink to the AppImage's main launcher.
+# Fall back to usr/share/applications only when there is no top-level launcher.
 desktop_files=()
 while IFS= read -r -d '' file; do
     desktop_files+=("$file")
-done < <(find "$root" -maxdepth 1 -type f -name '*.desktop' -print0)
+done < <(find "$root" -maxdepth 1 -name '*.desktop' -xtype f -print0)
 
 if [[ ${#desktop_files[@]} -eq 0 && -d "$root/usr/share/applications" ]]; then
     while IFS= read -r -d '' file; do
