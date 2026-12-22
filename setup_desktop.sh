@@ -188,6 +188,7 @@ setup_gnome_extensions() {
     log "Install GNOME Shell extensions"
     local gnome_version=""
     local extension ext_info version installed_version download_url extension_zip
+    local info_url curl_status metadata_fetched
     local extensions=(
         simple-taskbar@sultech
         kimpanel@kde.org
@@ -207,9 +208,36 @@ setup_gnome_extensions() {
     for extension in "${extensions[@]}"; do
         printf '\nConfiguring: %s\n' "$extension"
 
-        ext_info=$(curl -Lfs "https://extensions.gnome.org/extension-info/?uuid=$extension" 2>/dev/null || true)
+        info_url="https://extensions.gnome.org/extension-info/?uuid=$extension"
+        metadata_fetched=0
+        curl_status=0
+        ext_info=$(curl -fLsS --show-error -- "$info_url" 2>&1) || curl_status=$?
+        if ((curl_status == 0)); then
+            metadata_fetched=1
+        elif ((curl_status == 60)); then
+            printf 'Certificate verification failed; retrying without verification: %s\n' \
+                "$extension" >&2
+            if ext_info=$(curl -k -fLsS --show-error -- "$info_url"); then
+                metadata_fetched=1
+            fi
+        else
+            printf 'Failed to fetch extension metadata: %s\n' "$ext_info" >&2
+        fi
+
+        if ((metadata_fetched == 0)); then
+            installed_version=$(installed_extension_version "$extension")
+            if [[ -n $installed_version ]]; then
+                printf 'Metadata unavailable; keeping installed version %s: %s\n' \
+                    "$installed_version" "$extension" >&2
+            else
+                printf 'Metadata unavailable and no installed version found: %s\n' \
+                    "$extension" >&2
+            fi
+            continue
+        fi
+
         if [[ -z $ext_info || $ext_info == "Not Found" ]]; then
-            echo "Extension not found: $extension"
+            echo "Extension metadata not found: $extension" >&2
             continue
         fi
 
