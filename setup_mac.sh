@@ -93,18 +93,19 @@ brew install -y \
         curl wget rsync unzip coreutils \
         git tmux zsh htop btop clang-format cloc bear \
         cmake meson pkg-config ranger
-
-brew upgrade
-
 brew install --cask mos
-brew install --cask font-terminess-ttf-nerd-font
-brew install --cask ghostty
+brew install --cask crisp
 brew install --cask karabiner-elements
-brew upgrade --cask
+brew install --cask font-terminess-ttf-nerd-font
+brew install --cask font-jetbrains-mono-nerd-font
+brew install --cask ghostty
+
+brew upgrade -y
 
 mkdir -p ~/.config/ghostty
 mkdir -p ~/.config/karabiner
 cp "$SRC_DIR"/desktop/config.ghostty ~/.config/ghostty/
+sed -i '' 's/^# font-size = .*/font-size = 16/' ~/.config/ghostty/config.ghostty
 cp "$SRC_DIR"/desktop/karabiner.json ~/.config/karabiner/
 
 copy_config_files
