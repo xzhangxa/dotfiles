@@ -149,6 +149,8 @@ setup_gnome_keybindings() {
         gsettings set org.gnome.desktop.wm.keybindings switch-windows "[]"
     fi
 
+    gsettings set org.gnome.desktop.wm.keybindings close "['<Alt>F4', '<Super>q']"
+
     sed "s|@HOME@|$HOME|g" "$SRC_DIR"/desktop/gnome_custom_shortcuts.dconf |
         dconf load /org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/
     gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \

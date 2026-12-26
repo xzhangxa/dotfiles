@@ -4,3 +4,5 @@
 theme = Gruvbox Dark
 
 window-theme = ghostty
+gtk-titlebar = false
+maximize = true

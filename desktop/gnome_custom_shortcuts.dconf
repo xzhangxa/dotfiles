@@ -1,5 +1,5 @@
 [custom0]
-binding='<Super>c'
+binding='<Super>Return'
 command='@HOME@/.local/bin/ghostty'
 name='ghostty'
 
