@@ -11,7 +11,7 @@ common_preamble
 log "Install necessary packages"
 apt_update
 apt_install \
-            aptitude apt-file openssh-server curl wget rsync trash-cli unzip \
+            aptitude apt-file openssh-server curl wget rsync trash-cli fzf unzip \
             git tmux zsh htop btop clang-format cloc bear \
             build-essential gdb cmake cmake-curses-gui meson pkgconf \
             fuse3 command-not-found ranger
@@ -19,8 +19,6 @@ apt_install \
 copy_config_files
 
 setup_gdb
-
-setup_fzf
 
 setup_zsh
 

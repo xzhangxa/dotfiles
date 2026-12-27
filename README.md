@@ -1,10 +1,11 @@
 # Dotfiles
 
-Personal shell config files for Debian/Ubuntu and macOS. See setup scripts for details.
+Personal shell config files for Debian/Ubuntu, Omarchy, and macOS. See setup scripts for details.
 
 ## Setup
 
 - `setup_debian.sh` — Debian/Ubuntu
+- `setup_omarchy.sh` — Omarchy
 - `setup_mac.sh` — macOS
 - `setup_desktop.sh` - Linux Desktop environment
 - `setup_kernel_dev.sh` — kernel dev extras

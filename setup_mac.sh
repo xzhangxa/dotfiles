@@ -90,8 +90,8 @@ common_preamble
 echo "=== Install necessary packages ==="
 brew update
 brew install -y \
-        curl wget rsync unzip coreutils \
-        git tmux zsh htop btop clang-format cloc bear \
+        curl wget rsync fzf unzip coreutils \
+        git tmux htop btop clang-format cloc bear \
         cmake meson pkg-config ranger
 brew install --cask mos
 brew install --cask crisp
@@ -109,8 +109,6 @@ sed -i '' 's/^# font-size = .*/font-size = 16/' ~/.config/ghostty/config.ghostty
 cp "$SRC_DIR"/desktop/karabiner.json ~/.config/karabiner/
 
 copy_config_files
-
-setup_fzf
 
 setup_zsh
 

@@ -123,7 +123,7 @@ fi
 
 [[ ! -f ~/.cargo/env ]] || source ~/.cargo/env
 
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+(( $+commands[fzf] )) && eval "$(fzf --zsh)"
 
 eval "$(uv generate-shell-completion zsh)"
 eval "$(uvx --generate-shell-completion zsh)"

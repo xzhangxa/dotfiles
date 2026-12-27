@@ -55,7 +55,8 @@ common_preamble() {
 copy_config_files() {
     echo "=== Copy config files ==="
     cp "$SRC_DIR"/gitconfig ~/.gitconfig
-    cp "$SRC_DIR"/tmux.conf ~/.tmux.conf
+    mkdir -p ~/.config/tmux
+    cp "$SRC_DIR"/tmux.conf ~/.config/tmux/tmux.conf
     cp "$SRC_DIR"/dgdb ~/.local/bin
 }
 
@@ -76,13 +77,27 @@ setup_fzf() {
     ~/.fzf/install --all --no-fish
 }
 
-setup_zsh() {
-    echo "=== Setup zsh ==="
+set_login_shell() {
+    local shell_path=$1
+    local current_shell
+
+    if [[ $(uname) == Darwin ]]; then
+        current_shell=$(dscl . -read "/Users/$(id -un)" UserShell | awk '{print $2}')
+    else
+        current_shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+    fi
+    if [[ $current_shell == "$shell_path" ]]; then
+        return 0
+    fi
+
+    chsh -s "$shell_path"
+}
+
+setup_zsh_plugins() {
     if [ -d ~/.zsh-plugins ]; then
         rm -rf ~/.zsh-plugins/
     fi
     mkdir -p ~/.zsh-plugins/omz
-    curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b ~/.local/bin
     git clone --depth=1 https://github.com/zsh-users/zsh-syntax-highlighting.git ~/.zsh-plugins/zsh-syntax-highlighting
     download_file \
         https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/extract/extract.plugin.zsh \
@@ -93,8 +108,15 @@ setup_zsh() {
     download_file \
         https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/refs/heads/master/plugins/colored-man-pages/colored-man-pages.plugin.zsh \
         ~/.zsh-plugins/omz/colored-man-pages.plugin.zsh
+}
+
+setup_zsh() {
+    echo "=== Setup zsh ==="
+    curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b ~/.local/bin
+    setup_zsh_plugins
     cp "$SRC_DIR"/zshrc ~/.zshrc
     cp "$SRC_DIR"/starship.toml ~/.config/starship.toml
+    set_login_shell "$(command -v zsh)"
 }
 
 install_nvim_config() {
